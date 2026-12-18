@@ -89,7 +89,7 @@ AI investment, Apache Airflow, Apache Spark, event study, large language models,
 \section{Introduction}
 % =====================================================================
 
-This paper examines whether AI infrastructure spending by the five largest cloud and AI builders such as Microsoft, Alphabet, Amazon, Meta, and Oracle will pay off. Their data centres pay off only if customers pay for AI services, and those buyers sustain spending only if AI generates returns above its cost. Part of that demand reaches the builders indirectly through AI labs such as OpenAI and Anthropic, which rent compute capacity to train and sell commercial models. We investigate three questions:
+This paper examines whether AI infrastructure spending by the five largest cloud and AI builders, Microsoft, Alphabet, Amazon, Meta, and Oracle, will pay off. Their data centres pay off only if customers pay for AI services, and those buyers sustain spending only if AI generates returns above its cost. Part of that demand reaches the builders indirectly through AI labs such as OpenAI and Anthropic, which rent compute capacity to train and sell commercial models. We investigate three questions:
 \begin{enumerate}
   \item \textbf{Question 1.} How much annual AI revenue do the five builders' share prices imply, and has any large firm ever grown that fast? We use a reverse discounted cash flow (DCF) model to solve for the growth implied by market valuations, benchmark it against 46 years of US public-firm sales, and translate the required revenue into the incremental profit US businesses must earn to fund it.
   \item \textbf{Question 2.} Since ChatGPT's release on 30 Nov 2022, have firms in highly AI-exposed industries outperformed peers in low-exposure industries, and do active AI adopters outperform non-adopters?
@@ -415,7 +415,7 @@ For call text, we search the 65 GB transcript table for AI words inside the WRDS
 
 \subsection{AI passages with Spark on Dataproc}
 
-A Spark job~\cite{zaharia2016spark} finds the AI passages in the filings. It strips the HTML of each filing with regular expressions, splits it into paragraphs of at least 40 characters, and keeps every paragraph that mentions AI with one paragraph of context on each side. A case-sensitive pattern finds 'AI' and 'GPT' without matching words like 'said'. We repartition the filings into 400 tasks to spread large and small filings evenly over the workers. The job runs on Dataproc, Google's managed Spark service using the \texttt{e2-standard-4} master and 8 \texttt{e2-standard-2} workers.
+A Spark job~\cite{zaharia2016spark} finds the AI passages in the filings. It strips the HTML of each filing with regular expressions, splits it into paragraphs of at least 40 characters, and keeps every paragraph that mentions AI with one paragraph of context on each side. A case-sensitive pattern finds terms such as 'AI' and 'GPT' without matching words like 'said'. We repartition the filings into 400 tasks to spread large and small filings evenly over the workers. The job runs on Dataproc, Google's managed Spark service using the \texttt{e2-standard-4} master and 8 \texttt{e2-standard-2} workers.
 
 On the full data, the job turned 51,829 filings into 61,888 AI passages in 14.7 minutes. Dataproc stopped 6 of 23 worker processes for excess memory and Spark re-ran their tasks so the 14.7 minutes include the re-run work.
 
