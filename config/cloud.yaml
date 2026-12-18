@@ -1,0 +1,124 @@
+# Full-scale run on Google Cloud: GCS bucket, Dataproc Spark, vLLM on Colab.
+# config/trial.yaml has exactly the same keys; only the values differ.
+# No credentials belong in this file (see wrds below).
+
+# Every input and output file lives under this folder or bucket.
+data_root: gs://eecs6893-final-project-515623-data
+
+# Where the public result tables and figures are written, relative to the
+# repo's root. The two runs write files of the same names (q2_main.csv and so
+# on), so each run has a folder of its own: a trial rerun can then never
+# overwrite the cloud results. The cloud run keeps results/ itself because the
+# paper, the BigQuery loader and the dashboard read the final numbers there.
+results_dir: results
+
+sample:
+  n_random_firms: null             
+  random_seed: 6893                 
+  min_market_cap_usd_millions: 300 
+  market_cap_date: "2022-12-30" # Last trading day of 2022, one month after ChatGPT's release. 
+
+big_tech_tickers: [MSFT, GOOGL, AMZN, META, NVDA, ORCL]
+
+spark:
+  master: null
+  driver_memory: null
+  shuffle_partitions: 400           
+
+  # ---- The size of one executor (the Java process that runs tasks on a worker).
+  #
+  # Why we set this ourselves. The cluster manager, YARN, reserves a fixed
+  # amount of a machine's memory for each executor:
+  #     reservation = executor_memory (the Java heap) + executor_memory_overhead.
+  # Dataproc's own choice on our workers (e2-standard-2: 2 CPU cores, 8,192 MB)
+  # is a 2,893 MB heap + 384 MB overhead = 3,277 MB, two executors per machine.
+  # The "overhead" has to hold everything that is not Java heap, and 384 MB
+  # is far too little for this job. Measured on the trial filings, on a
+  # laptop set up like one executor (one task at a time, same heap, same
+  # 300 MB of HTML per task):
+  #     Java's own non-heap memory (threads, loaded classes,
+  #       garbage-collector tables, network buffers)           about 610 MB
+  #     the Python worker that runs our UDF (pandas and pyarrow
+  #       loaded, 8 filings in flight)                         about 420 MB
+  #     needed outside the heap                                about 1,030 MB
+  # So one executor could grow to 2,893 + 1,030 = 3,923 MB while YARN had
+  # only set 3,277 MB aside, and two of them to 7,846 MB on an 8,192 MB
+  # machine that also runs the operating system and Hadoop's own services.
+  # The machine ran out of memory and Dataproc's out-of-memory killer killed
+  # executors: 6 of 23 in the full run of 24 Nov 2026.
+  #
+  # The fix keeps the same 3,277 MB reservation, which the cluster is known
+  # to grant twice per machine, and divides it honestly:
+  #     executor_memory_overhead  1,229 MB = the measured 1,030 MB + 199 MB
+  #                               (19%) spare for filings larger than any in
+  #                               the trial sample
+  #     executor_memory           2,048 MB = 3,277 - 1,229. The same laptop
+  #                               run finished with a 1,536 MB heap, so this
+  #                               leaves 512 MB (33%) spare.
+  # Two executors now use at most 2 x 3,277 = 6,554 MB, and the other
+  # 8,192 - 6,554 = 1,638 MB of the machine stays free for everything else.
+  #
+  # executor_cores is 1 so that each executor runs one task, and so one
+  # Python worker, at a time: the 420 MB above is for one worker. Dataproc
+  # also picks 1 on a 2-core machine; writing it here keeps the sums above
+  # true if that default ever changes. Two 1-core executors use both cores.
+  #
+  # If the worker machine type changes (WORKER_MACHINE in
+  # scripts/run_spark_on_dataproc.sh), redo these sums for its memory.
+  executor_cores: 1
+  executor_memory: 2048m
+  executor_memory_overhead: 1229m
+
+llm:
+  context_length: 8192
+  unit_char_cap: 4000
+  max_completion_tokens: 400
+  labels_per_file: 500
+  labellers:
+    sec:
+      base_url: https://api.openai.com/v1
+      model: gpt-6-luna
+      api_key_env: OPENAI_API_KEY_2    
+      max_concurrent_requests: 7
+      temperature: null
+      max_tokens_field: max_completion_tokens   # the API rejects max_tokens for this model
+      request_extras:
+        reasoning_effort: none
+      may_receive_wrds: false           # a hosted model: never WRDS text
+      check_context_window: false       # a hosted API has no window setting to get wrong
+      batch_max_enqueued_tokens: 20000000
+    call:
+      base_url: http://localhost:8000/v1    # vLLM's OpenAI-compatible endpoint inside the Colab runtime
+      model: Qwen/Qwen3-8B
+      api_key_env: null                 
+      max_concurrent_requests: 32  
+      temperature: 0                    # 0 = always pick the most likely token, so labels are repeatable
+      max_tokens_field: max_tokens      
+      request_extras:
+        chat_template_kwargs:
+          enable_thinking: false
+      may_receive_wrds: true            # runs inside our own runtime: WRDS text never leaves it
+      check_context_window: true
+      batch_max_enqueued_tokens: null   # call text never goes through the Batch API
+
+sec:
+  # The SEC requires a User-Agent that names who is downloading and gives a
+  # contact email. The name is here; the email comes from the environment
+  # variable SEC_CONTACT_EMAIL, so each person who runs the code uses their own.
+  user_agent: Columbia EECS6893 project
+  max_rps: 10                      
+  download_threads: 8
+  first_year: 2019
+  last_year: 2026
+
+wrds:
+  # The username comes from the WRDS_USER environment variable or ~/.pgpass,
+  # and the password from ~/.pgpass. Neither is ever written here.
+  host: wrds-pgdata.wharton.upenn.edu
+  port: 9737
+  dbname: wrds
+  start_date: "2018-01-01"
+  calls_first_month: "2019-01"
+  calls_last_month: "2026-10"
+  lenders_first_year: 2023
+  lenders_last_year: 2026

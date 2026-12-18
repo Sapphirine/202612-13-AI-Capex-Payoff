@@ -1,0 +1,52 @@
+# Direct dependencies, pinned so all three laptops and the cloud run the same code.
+# Python 3.11. Install with: pip install -r requirements.txt && pip install -e .
+
+# Data handling and storage (fsspec + gcsfs give one file API for local disk and gs://)
+pandas==2.3.3
+# Pinned on its own, not left to pandas and pyarrow to choose: the code imports
+# it directly, and pyarrow 26 needs NumPy 2.0 or newer. Dataproc's image ships
+# NumPy 1.26, so without this pin the cluster kept the old one and pyarrow
+# failed to load.
+numpy==2.4.6
+pyarrow==26.0.1
+fsspec==2026.9.0
+gcsfs==2026.10.1
+# Signs in to Google's price list for the Spark speed test's cost column
+# (src/analysis/spark_scaling.py). gcsfs already installs it; it is pinned on
+# its own because that script imports it directly.
+google-auth==2.63.1
+# Loads the public result tables into BigQuery for the demo (src/charts/load_bigquery.py).
+google-cloud-bigquery==3.47.0
+duckdb==2.0.1
+openpyxl==3.1.5
+# Reads Shiller's stock market file, which is in the old .xls Excel format
+# that openpyxl cannot open (src/analysis/q1_customer_payoff.py).
+xlrd==2.0.1
+
+# Ingest
+requests==2.34.2
+psycopg2-binary==2.9.13
+pyyaml==6.0.4
+tqdm==4.70.1
+
+# Spark: 3.5.x to match Dataproc image 2.2
+pyspark==3.5.9
+
+# LLM client: speaks the OpenAI API, which both Ollama and vLLM serve
+openai==3.57.0
+
+# Analysis and charts
+scipy==1.17.1
+statsmodels==0.15.0
+pyfixest==0.70.0
+# Wild cluster bootstrap p-values for pyfixest (Step 24: few industry clusters)
+wildboottest==0.3.2
+scikit-learn==1.9.1
+matplotlib==3.11.2
+
+# Slides (slides/v1/make_slide_charts.py draws the pictures, slides/v1/build_deck.py builds the deck)
+python-pptx==1.0.2
+pillow==13.0.0
+
+# Tests
+pytest==9.2.0

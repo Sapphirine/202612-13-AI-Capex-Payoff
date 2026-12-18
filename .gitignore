@@ -1,0 +1,55 @@
+# Data never goes in git: WRDS data is licensed and must stay private.
+# data/ holds every input and output of a run. The file types below are also
+# blocked anywhere else, in case a script or a person saves data outside data/.
+data/
+*.parquet
+*.csv
+*.jsonl
+*.xlsx
+*.xls
+*.zip
+*.gz
+*.pkl
+*.pickle
+*.feather
+*.db
+*.sqlite
+
+# Credentials: WRDS password file, environment files and Google Cloud key files
+.env
+.env.*
+.pgpass
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+.DS_Store
+
+# Hand labels are SEC filing text only (no WRDS text), so they belong in the repo.
+!labeling/*.csv
+
+# Hand-built from SEC filings and company IR pages only (no WRDS data), so it belongs in the repo.
+!data_public/*.csv
+
+# Airflow runs from its own environment and keeps its database and logs here (Step 27).
+airflow_venv/
+airflow_home/
+
+# The talk's speaker notes and the video plan are for the team only.
+slides/speaker-notes.md
+slides/video-plan.md
+slides/qna.md
+slides/*/speaker-notes.md
+
+# Result tables are group totals of at least 5 firms (checked by each analysis script), so they are public.
+!results/*.csv
+!results/trial/*.csv

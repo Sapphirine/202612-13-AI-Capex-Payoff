@@ -1,0 +1,78 @@
+# Trial run on a laptop: 6 Big Tech firms plus 100 randomly drawn firms.
+# config/cloud.yaml has exactly the same keys; only the values differ.
+# No credentials belong in this file (see wrds below).
+
+data_root: data/trial
+results_dir: results/trial
+
+sample:
+  n_random_firms: 100               # comparison firms drawn at random
+  random_seed: 6893                 
+  min_market_cap_usd_millions: 300  
+  market_cap_date: "2022-12-30" # Last trading day of 2022, one month after ChatGPT's release. 
+
+# The firms whose AI spending the project studies, by stock ticker.
+big_tech_tickers: [MSFT, GOOGL, AMZN, META, NVDA, ORCL]
+
+spark:
+  master: "local[4]"                # run Spark inside this process on 4 CPU cores
+  # Memory for Spark's Java process. Its 1 GB default is too small here: one
+  # filing's HTML is about 2 MB and Spark holds a few hundred at a time.
+  driver_memory: 6g
+  # Pieces the filings are cut into. A few per core, so that a piece of
+  # unusually large filings does not keep one core busy while the rest idle.
+  shuffle_partitions: 16
+  # null = the script sets nothing. These three size the executors of a
+  # cluster (config/cloud.yaml explains them). With local[4] the tasks run
+  # inside the driver's own Java process, which driver_memory above sizes.
+  executor_cores: null
+  executor_memory: null
+  executor_memory_overhead: null
+
+llm:
+  context_length: 8192
+  unit_char_cap: 4000
+  max_completion_tokens: 400
+  labels_per_file: 10
+  labellers:
+    sec:
+      base_url: https://api.openai.com/v1
+      model: gpt-6-luna
+      api_key_env: OPENAI_API_KEY_2    
+      max_concurrent_requests: 7
+      temperature: null
+      max_tokens_field: max_completion_tokens   
+      request_extras:
+        reasoning_effort: none
+      may_receive_wrds: false           # a hosted model: never WRDS text
+      check_context_window: false       # a hosted API has no window setting to get wrong
+      batch_max_enqueued_tokens: 20000000
+    call:
+      base_url: http://localhost:8000/v1    
+      model: Qwen/Qwen3-8B
+      api_key_env: null                 # our own vLLM server asks for no key
+      max_concurrent_requests: 32       # vLLM batches concurrent requests on the GPU
+      temperature: 0                    # 0 = always pick the most likely token, so labels are repeatable
+      max_tokens_field: max_tokens      # vLLM accepts both names
+      request_extras:
+        chat_template_kwargs:
+          enable_thinking: false
+      may_receive_wrds: true          
+      check_context_window: true
+      batch_max_enqueued_tokens: null   
+sec:
+  user_agent: Columbia EECS6893 project
+  max_rps: 10                    
+  download_threads: 8
+  first_year: 2019
+  last_year: 2026
+
+wrds:
+  host: wrds-pgdata.wharton.upenn.edu
+  port: 9737
+  dbname: wrds
+  start_date: "2018-01-01"
+  calls_first_month: "2019-01"
+  calls_last_month: "2026-10"
+  lenders_first_year: 2023
+  lenders_last_year: 2026
